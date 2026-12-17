@@ -4149,6 +4149,7 @@ dependencies = [
  "encoding_rs",
  "keyring",
  "log",
+ "quick-xml 0.41.0",
  "reqwest 0.12.28",
  "rusqlite",
  "serde",
@@ -4167,6 +4168,7 @@ dependencies = [
  "url",
  "window-vibrancy 0.5.3",
  "windows-sys 0.59.0",
+ "zip 8.6.0",
 ]
 
 [[package]]

@@ -114,6 +114,7 @@ fn defaults(id: &str) -> ProviderConfig {
         "claude" => ("claude-sonnet-4-0", "https://api.anthropic.com"),
         "deepl" => ("", "https://api.deepl.com"),
         "local" => ("", "http://localhost:11434/v1"),
+        "m365_copilot" => ("", crate::engine::copilot_web::DEFAULT_COPILOT_URL),
         _ => ("", ""),
     };
     ProviderConfig {
@@ -124,7 +125,7 @@ fn defaults(id: &str) -> ProviderConfig {
         base_url: base_url.into(),
         timeout_seconds: default_timeout_seconds(),
         retries: default_retries(),
-        concurrency: if id == "gemini" {
+        concurrency: if matches!(id, "gemini" | "m365_copilot") {
             1
         } else {
             default_concurrency()
@@ -270,13 +271,18 @@ fn connection_from_config(
         return Err("Configure an executable for Agent CLI.".into());
     }
     if provider.id != "agent_cli"
-        && ((provider.id != "deepl" && config.model.trim().is_empty())
+        && ((!matches!(provider.id, "deepl" | "m365_copilot") && config.model.trim().is_empty())
             || config.base_url.trim().is_empty())
     {
         return Err(format!(
             "Configure a model and base URL for {connection_name}."
         ));
     }
+    let normalized_base_url = if provider.id == "m365_copilot" {
+        crate::engine::copilot_web::normalize_base_url(&config.base_url)?
+    } else {
+        config.base_url
+    };
     if requires_api_key(provider.id) && api_key.is_none() {
         return Err(format!("Configure an API key for {connection_name}."));
     }
@@ -284,7 +290,7 @@ fn connection_from_config(
         id: provider.id.into(),
         name: connection_name,
         model: config.model,
-        base_url: config.base_url,
+        base_url: normalized_base_url,
         api_key,
         timeout_seconds: config.timeout_seconds,
         retries: config.retries,
@@ -495,6 +501,9 @@ pub fn save_translation_provider_settings(
     config.timeout_seconds = config.timeout_seconds.clamp(5, 600);
     config.retries = config.retries.min(10);
     config.concurrency = config.concurrency.clamp(1, 32);
+    if config.id == "m365_copilot" {
+        config.base_url = crate::engine::copilot_web::normalize_base_url(&config.base_url)?;
+    }
     let mut settings = state.0.lock().map_err(|error| error.to_string())?;
     let mut configs = load_configs(&settings);
     if is_dynamic_provider_id(&config.id)
@@ -617,6 +626,48 @@ pub async fn test_translation_provider(
         (provider, strategy)
     };
     crate::engine::translation_manager::test_connection(provider, strategy).await
+}
+
+fn resolved_copilot_web_url(
+    base_url: Option<String>,
+    settings: &Map<String, Value>,
+) -> Result<String, String> {
+    let raw = base_url
+        .filter(|value| !value.trim().is_empty())
+        .or_else(|| {
+            load_configs(settings)
+                .get("m365_copilot")
+                .map(|c| c.base_url.clone())
+        })
+        .unwrap_or_else(|| crate::engine::copilot_web::DEFAULT_COPILOT_URL.to_string());
+    crate::engine::copilot_web::normalize_base_url(&raw)
+}
+
+#[tauri::command]
+pub async fn open_copilot_web_window(
+    base_url: Option<String>,
+    reload: Option<bool>,
+    app: tauri::AppHandle,
+    state: State<'_, SettingsState>,
+) -> Result<crate::engine::copilot_web::CopilotWebStatus, String> {
+    let target_url = {
+        let settings = state.0.lock().map_err(|error| error.to_string())?;
+        resolved_copilot_web_url(base_url, &settings)?
+    };
+    crate::engine::copilot_web::open_window(&app, &target_url, reload.unwrap_or(false)).await
+}
+
+#[tauri::command]
+pub async fn get_copilot_web_status(
+    base_url: Option<String>,
+    app: tauri::AppHandle,
+    state: State<'_, SettingsState>,
+) -> Result<crate::engine::copilot_web::CopilotWebStatus, String> {
+    let target_url = {
+        let settings = state.0.lock().map_err(|error| error.to_string())?;
+        resolved_copilot_web_url(base_url, &settings)?
+    };
+    crate::engine::copilot_web::get_status(&app, &target_url).await
 }
 
 #[cfg(test)]
@@ -758,5 +809,33 @@ mod tests {
             .expect_err("missing executable");
 
         assert_eq!(error, "Configure an executable for Agent CLI.");
+    }
+
+    #[test]
+    fn m365_copilot_web_requires_only_valid_http_base_url() {
+        let mut config = defaults("m365_copilot");
+        config.enabled = true;
+        config.base_url = "https://m365.cloud.microsoft/chat".into();
+
+        let connection = connection_from_config(provider("m365_copilot"), config, None)
+            .expect("configured M365 Copilot Web");
+
+        assert_eq!(connection.id, "m365_copilot");
+        assert_eq!(connection.name, "Microsoft Copilot 365");
+        assert_eq!(connection.base_url, "https://m365.cloud.microsoft/chat");
+        assert_eq!(connection.concurrency, 1);
+        assert!(connection.api_key.is_none());
+    }
+
+    #[test]
+    fn m365_copilot_web_rejects_invalid_url_scheme() {
+        let mut config = defaults("m365_copilot");
+        config.enabled = true;
+        config.base_url = "javascript:alert(1)".into();
+
+        let error = connection_from_config(provider("m365_copilot"), config, None)
+            .expect_err("invalid scheme");
+
+        assert!(error.contains("http:// or https://"));
     }
 }

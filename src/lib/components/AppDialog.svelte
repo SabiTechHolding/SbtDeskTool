@@ -23,21 +23,14 @@
     onCancel: () => void;
   } = $props();
 
-  let confirmButton: HTMLButtonElement;
+  let dialogEl: HTMLDivElement;
 
-  function handleKeyDown(event: KeyboardEvent) {
-    if (event.key === "Escape") onCancel();
-    if (event.key === "Enter") onConfirm();
-  }
-
-  onMount(() => confirmButton?.focus());
+  onMount(() => dialogEl?.focus());
 </script>
 
-<svelte:window onkeydown={handleKeyDown} />
-
-<div class="dialog-overlay" role="presentation" onclick={onCancel}>
-  <!-- svelte-ignore a11y_no_static_element_interactions a11y_click_events_have_key_events -->
+<div class="dialog-overlay" role="presentation">
   <div
+    bind:this={dialogEl}
     class="app-dialog"
     class:warning={tone === "warning"}
     class:error={tone === "error"}
@@ -45,8 +38,6 @@
     aria-modal="true"
     aria-labelledby="app-dialog-title"
     tabindex="-1"
-    onclick={(event) => event.stopPropagation()}
-    onkeydown={() => {}}
   >
     <h2 id="app-dialog-title">{title}</h2>
     <p class="dialog-message">{message}</p>
@@ -58,7 +49,7 @@
       {#if showCancel}
         <button class="secondary" onclick={onCancel}>{cancelLabel}</button>
       {/if}
-      <button bind:this={confirmButton} class="primary" onclick={onConfirm}>{confirmLabel}</button>
+      <button class="primary" onclick={onConfirm}>{confirmLabel}</button>
     </div>
   </div>
 </div>

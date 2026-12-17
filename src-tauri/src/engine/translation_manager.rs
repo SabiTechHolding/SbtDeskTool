@@ -156,7 +156,7 @@ pub async fn translate_many_with_fallback(
 fn supports_prompt_batch(provider_id: &str) -> bool {
     matches!(
         provider_id,
-        "gemini" | "openai" | "claude" | "local" | "agent_cli"
+        "gemini" | "openai" | "claude" | "local" | "agent_cli" | "m365_copilot"
     )
 }
 
@@ -504,6 +504,15 @@ async fn call_prompt_provider(
         "gemini" => call_gemini_prompt(prompt, provider).await,
         "claude" => call_claude_prompt(prompt, provider).await,
         "agent_cli" => call_agent_cli(prompt, provider).await,
+        "m365_copilot" => {
+            crate::engine::copilot_web::translate_prompt(
+                prompt,
+                &provider.base_url,
+                provider.timeout_seconds,
+                false,
+            )
+            .await
+        }
         _ => Err(format!("{} does not support prompt batches", provider.name)),
     }
 }
@@ -522,14 +531,55 @@ async fn translate_remote_once(
         "claude" => translate_claude(text, src, dest, provider).await?,
         "deepl" => translate_deepl(text, src, dest, provider).await?,
         "agent_cli" => translate_agent_cli(text, src, dest, provider).await?,
+        "m365_copilot" => translate_copilot_web(text, src, dest, provider, false).await?,
         _ => return Err(format!("{} is not implemented yet.", provider.name)),
     };
     Ok(result)
 }
 
 pub async fn test_connection(provider: ProviderConnection, strategy: u8) -> Result<String, String> {
-    let result = translate_remote("Hello", "en", "vi", &provider, strategy).await?;
+    let result = if provider.id == "m365_copilot" {
+        tokio::time::timeout(
+            Duration::from_secs(provider.timeout_seconds.max(1)),
+            translate_copilot_web("Hello", "en", "vi", &provider, true),
+        )
+        .await
+        .map_err(|_| {
+            format!(
+                "{} timed out after {} seconds",
+                provider.name, provider.timeout_seconds
+            )
+        })??
+    } else {
+        translate_remote("Hello", "en", "vi", &provider, strategy).await?
+    };
     Ok(format!("{} connection succeeded", result.source))
+}
+
+async fn translate_copilot_web(
+    text: &str,
+    src: &str,
+    dest: &str,
+    provider: &ProviderConnection,
+    show_on_auth: bool,
+) -> Result<translator::TranslateResult, String> {
+    let raw = crate::engine::copilot_web::translate_prompt(
+        &crate::engine::copilot_web::build_translation_prompt(text, src, dest),
+        &provider.base_url,
+        provider.timeout_seconds,
+        show_on_auth,
+    )
+    .await?;
+    let translated = crate::engine::copilot_web::clean_copilot_reply(&raw, text);
+    if translated.is_empty() {
+        return Err(format!("{} returned no translation", provider.name));
+    }
+    Ok(translator::TranslateResult {
+        translated,
+        detected_lang: (src != "auto").then(|| src.to_string()),
+        source: provider.name.clone(),
+        strategy: 0,
+    })
 }
 
 fn translation_prompt(text: &str, src: &str, dest: &str) -> String {

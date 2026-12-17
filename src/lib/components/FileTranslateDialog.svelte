@@ -21,7 +21,7 @@
   async function cancel(){if(taskId)await invoke("cancel_excel_translation",{taskId})}
   async function openOutput(){if(result)await invoke("open_excel_output_location",{path:result.outputPath})}
 </script>
-<div class="overlay" role="presentation" onclick={()=>!running&&onclose()}><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="file-trans-title" tabindex="-1" onclick={event=>event.stopPropagation()} onkeydown={()=>{}}>
+<div class="overlay" role="presentation"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="file-trans-title" tabindex="-1">
   <header><div><h2 id="file-trans-title">Translate Excel File</h2><p>Creates a new workbook and never overwrites the source.</p></div><button class="close" onclick={onclose} disabled={running} aria-label="Close">×</button></header>
   <main>
     <label>Input workbook<div class="path"><input readonly value={inputPath} placeholder="Select an .xlsx file"/><button onclick={chooseInput} disabled={running}>Browse...</button></div></label>

@@ -84,8 +84,8 @@
   void load();
 </script>
 
-<div class="overlay" role="presentation" onclick={onclose}>
-  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="tm-title" tabindex="-1" onclick={(event) => event.stopPropagation()} onkeydown={() => {}}>
+<div class="overlay" role="presentation">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="tm-title" tabindex="-1">
     <header>
       <div><h2 id="tm-title">Translation Memory</h2><p>Shared automatically by text and Excel translation.</p></div>
       <div class="actions"><button onclick={() => showSyncSettings = !showSyncSettings}>Sync settings</button><button class="sync" onclick={synchronize} disabled={syncBusy || !syncSettings.serverUrl}>Sync now ({syncSettings.pending})</button><button onclick={importCsv}>Import CSV</button><button onclick={exportCsv}>Export CSV</button><button class="close" onclick={onclose} aria-label="Close">×</button></div>

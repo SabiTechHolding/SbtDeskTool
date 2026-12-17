@@ -397,7 +397,7 @@
         (provider.implemented && provider.enabled && (
           provider.kind === "agent_cli"
             ? Boolean(provider.model.trim())
-            : (provider.name === "DeepL" || Boolean(provider.model.trim())) &&
+            : (provider.name === "DeepL" || provider.kind === "m365_copilot" || Boolean(provider.model.trim())) &&
               Boolean(provider.baseUrl.trim()) &&
               (!provider.requiresApiKey || provider.hasApiKey || provider.name === "Local AI")
         )),

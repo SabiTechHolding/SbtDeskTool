@@ -24,6 +24,12 @@
     installed: boolean;
     description: string;
   };
+  type CopilotWebStatus = {
+    state: string;
+    url: string;
+    windowOpen: boolean;
+    message: string;
+  };
 
   let { onclose }: { onclose: () => void } = $props();
   let providers = $state<Provider[]>([]);
@@ -34,12 +40,15 @@
   let selectedId = $state("google");
   let apiKey = $state("");
   let busy = $state(false);
+  let copilotBusy = $state(false);
+  let copilotStatus = $state<CopilotWebStatus | null>(null);
   let message = $state("");
   let error = $state("");
   let loaded = $state(false);
   let agentProfileOverride = $state<string | null>(null);
   let selected = $derived(providers.find((provider) => provider.id === selectedId));
   let selectedIsAgentCli = $derived(selected?.kind === "agent_cli");
+  let selectedIsCopilotWeb = $derived(selected?.kind === "m365_copilot");
   let selectedAgentProfileId = $derived(
     agentProfileOverride ?? (selectedIsAgentCli
       ? agentCliProfiles.find((profile) => profile.arguments === selected?.baseUrl)?.id ?? "custom"
@@ -57,6 +66,9 @@
       ]);
       savedProviderIds = providers.map((provider) => provider.id);
       selectedId = providers.find((provider) => provider.enabled)?.id ?? providers[0]?.id ?? "google";
+      if (selectedId === "m365_copilot") {
+        void refreshCopilotStatus();
+      }
     } catch (reason) {
       error = `Unable to load provider settings: ${reason}`;
     } finally {
@@ -168,6 +180,44 @@
     apiKey = "";
     message = "";
     error = "";
+    if (id === "m365_copilot") {
+      void refreshCopilotStatus();
+    }
+  }
+
+  async function refreshCopilotStatus() {
+    const baseUrl = providers.find((provider) => provider.id === "m365_copilot")?.baseUrl;
+    try {
+      copilotStatus = await invoke<CopilotWebStatus>("get_copilot_web_status", {
+        baseUrl: baseUrl?.trim() ? baseUrl : null,
+      });
+    } catch (reason) {
+      copilotStatus = {
+        state: "error",
+        url: baseUrl ?? "",
+        windowOpen: false,
+        message: String(reason),
+      };
+    }
+  }
+
+  async function openCopilotWeb(reload = false) {
+    const baseUrl = providers.find((provider) => provider.id === "m365_copilot")?.baseUrl;
+    copilotBusy = true;
+    error = "";
+    try {
+      copilotStatus = await invoke<CopilotWebStatus>("open_copilot_web_window", {
+        baseUrl: baseUrl?.trim() ? baseUrl : null,
+        reload,
+      });
+      message = reload
+        ? "Reloaded Microsoft Copilot 365 web window."
+        : "Opened Microsoft Copilot 365 web window. Sign in if prompted, then close that window or run Test connection.";
+    } catch (reason) {
+      error = `Unable to open Microsoft Copilot 365: ${reason}`;
+    } finally {
+      copilotBusy = false;
+    }
   }
 
   async function save() {
@@ -226,6 +276,9 @@
       error = `Connection test failed: ${reason}`;
     } finally {
       busy = false;
+      if (selected?.kind === "m365_copilot") {
+        void refreshCopilotStatus();
+      }
     }
   }
 
@@ -286,8 +339,8 @@
   void load();
 </script>
 
-<div class="overlay" role="presentation" onclick={onclose}>
-  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="provider-title" tabindex="-1" onclick={(event) => event.stopPropagation()} onkeydown={() => {}}>
+<div class="overlay" role="presentation">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="provider-title" tabindex="-1">
     <header>
       <div>
         <h2 id="provider-title">Translation Providers</h2>
@@ -343,6 +396,19 @@
               <label>Executable<input value={selected.model} oninput={(event) => update("model", event.currentTarget.value)} placeholder="codex, claude, gemini, or full path" /></label>
               <label>Arguments (one per line)<textarea value={selected.baseUrl} oninput={(event) => update("baseUrl", event.currentTarget.value)} placeholder={"exec\n-\n--color\nnever"}></textarea></label>
               <p class="hint cli-hint">Profiles use stdin where supported and parse each CLI's final output. For Custom, use {"{prompt}"} inside one argument or omit it to send the prompt through stdin.</p>
+            {:else if selectedIsCopilotWeb}
+              <p class="hint">Uses Microsoft 365 Copilot (web) in an embedded browser session. Sign in once with your Microsoft 365 account to translate without an API key.</p>
+              <label>Web URL<input value={selected.baseUrl} oninput={(event) => update("baseUrl", event.currentTarget.value)} placeholder="https://copilot.cloud.microsoft" /></label>
+              <div class="profile-info" class:installed={copilotStatus?.state === "ready"}>
+                <strong>{copilotStatus?.state === "ready" ? "Session ready" : copilotStatus?.state === "auth_required" ? "Sign-in required" : copilotStatus?.state === "loading" ? "Loading page" : "Not opened yet"}</strong>
+                <span>{copilotStatus?.message ?? "Click Open Copilot Web to sign in with your Microsoft 365 account."}</span>
+                <div class="copilot-actions">
+                  <button type="button" onclick={() => openCopilotWeb(false)} disabled={busy || copilotBusy}>Open Copilot Web</button>
+                  <button type="button" onclick={() => openCopilotWeb(true)} disabled={busy || copilotBusy}>Reload</button>
+                  <button type="button" onclick={() => refreshCopilotStatus()} disabled={busy || copilotBusy}>Refresh status</button>
+                </div>
+              </div>
+              <p class="hint cli-hint">Closing the Copilot Web window keeps your signed-in session active in the background for fast translations.</p>
             {:else if selected.kind === "custom"}
               <p class="hint">Connect any OpenAI-compatible chat-completions provider. API key is optional.</p>
               <label>Display name<input value={selected.name} oninput={(event) => update("name", event.currentTarget.value)} placeholder="Example: Company Translator" /></label>
@@ -429,6 +495,9 @@
   input:not([type="checkbox"]),textarea,select{width:100%;box-sizing:border-box;color:var(--fg);background:var(--combo-bg);border:1px solid var(--border);border-radius:3px}
   input:not([type="checkbox"]){height:29px;padding:0 8px}textarea{min-height:92px;padding:7px 8px;resize:vertical;font:11px ui-monospace,SFMono-Regular,Consolas,monospace}.cli-hint{margin-top:7px}
   select{height:29px;padding:0 7px}.profile-info{display:grid;gap:3px;margin-top:8px;padding:8px;color:var(--fg2);background:var(--bg2);border:1px solid var(--border);border-radius:4px;font-size:10px}.profile-info strong{color:var(--warning)}.profile-info.installed strong{color:var(--accent)}
+  .copilot-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .copilot-actions button{height:26px;padding:0 9px;border:1px solid var(--border);border-radius:3px;color:var(--fg);background:var(--combo-bg);font:inherit;font-size:11px;cursor:pointer}
+  .copilot-actions button:hover:not(:disabled){background:var(--btn-hover)}
   .toggle{display:flex;align-items:center;gap:7px;margin-top:17px;font-size:12px}.key-row{display:flex;align-items:center;justify-content:space-between;margin-top:6px;color:var(--fg2);font-size:10px}
   .limits{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:13px}.limits label,.ttl{display:grid;gap:5px;color:var(--fg2);font-size:10px}.ttl{grid-template-columns:1fr 100px;align-items:center}.ttl input{height:26px!important}
   .key-row button,footer button,.fallback-row button{height:28px;padding:0 9px;border:1px solid var(--border);border-radius:3px;color:var(--fg);background:var(--bg2);font:inherit;font-size:11px;cursor:pointer}

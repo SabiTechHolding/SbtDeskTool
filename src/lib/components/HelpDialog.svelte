@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { onDestroy, onMount } from "svelte";
-
   let { onclose }: { onclose: () => void } = $props();
 
   const shortcuts = [
@@ -23,27 +21,18 @@
     ["Ctrl + mouse wheel or Ctrl + / −", "Increase or decrease editor font size"],
     ["Ctrl + Z / Ctrl + Y", "Undo / redo in editable text areas"],
     ["Ctrl + Alt + T", "Show or hide SBS Desk Tool globally"],
-    ["Escape", "Close search or this guide"],
+    ["Escape", "Close search"],
   ];
-
-  function handleKey(event: KeyboardEvent) {
-    if (event.key === "Escape") onclose();
-  }
-
-  onMount(() => window.addEventListener("keydown", handleKey));
-  onDestroy(() => window.removeEventListener("keydown", handleKey));
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions a11y_interactive_supports_focus -->
-<div class="overlay" onclick={onclose} onkeydown={handleKey}>
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <section class="dialog" aria-label="Help and keyboard shortcuts" onclick={(event) => event.stopPropagation()} onkeydown={() => {}}>
+<div class="overlay" role="presentation">
+  <div class="dialog" role="dialog" aria-modal="true" aria-label="Help and keyboard shortcuts">
     <header>
       <div>
         <h2>Help & shortcuts</h2>
         <p>Quick guide for Diff, Folder Diff, Translate and Notes.</p>
       </div>
-      <button class="close" onclick={onclose} title="Close (Escape)">×</button>
+      <button class="close" onclick={onclose} title="Close">×</button>
     </header>
 
     <div class="content">
@@ -78,7 +67,7 @@
     </div>
 
     <footer><button class="primary" onclick={onclose}>Close</button></footer>
-  </section>
+  </div>
 </div>
 
 <style>
@@ -89,7 +78,7 @@
   .close { width: 28px; height: 28px; border: 0; border-radius: 5px; background: transparent; color: var(--fg2); font-size: 20px; cursor: pointer; }
   .close:hover { background: var(--btn-hover); color: var(--fg); }
   .content { padding: 4px 18px 14px; overflow: auto; }
-  section section { margin-top: 14px; }
+  .content section { margin-top: 14px; }
   h3 { margin: 0 0 5px; color: var(--accent); font-size: 12px; }
   p { margin: 4px 0; color: var(--fg2); font-size: 11px; line-height: 1.55; }
   .shortcut-list { display: grid; grid-template-columns: max-content 1fr; align-items: center; gap: 7px 14px; font-size: 11px; color: var(--fg2); }

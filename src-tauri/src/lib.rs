@@ -13,9 +13,9 @@ use commands::{
     notes::{delete_note, flush_notes, list_notes, reorder_notes, save_note},
     providers::{
         clear_translation_provider_key, delete_translation_provider, get_agent_cli_profiles,
-        get_translation_fallback, get_translation_policy, get_translation_provider_settings,
-        save_translation_fallback, save_translation_policy, save_translation_provider_settings,
-        test_translation_provider,
+        get_copilot_web_status, get_translation_fallback, get_translation_policy,
+        get_translation_provider_settings, open_copilot_web_window, save_translation_fallback,
+        save_translation_policy, save_translation_provider_settings, test_translation_provider,
     },
     settings::{get_settings, save_setting, save_settings_flush, SettingsState},
     translate::{get_translation_providers, translate, translate_units},
@@ -317,6 +317,8 @@ pub fn run() {
             perform_translation_sync,
             get_translation_provider_settings,
             get_agent_cli_profiles,
+            open_copilot_web_window,
+            get_copilot_web_status,
             delete_translation_provider,
             get_translation_fallback,
             save_translation_fallback,
@@ -348,7 +350,7 @@ pub fn run() {
             discard_downloaded_update,
         ])
         .on_window_event(|window, event| match event {
-            tauri::WindowEvent::Resized(size) => {
+            tauri::WindowEvent::Resized(size) if window.label() == "main" => {
                 let scale = window.scale_factor().unwrap_or(1.0);
                 let _ = window.emit(
                     "window-resized",
@@ -358,7 +360,7 @@ pub fn run() {
                     }),
                 );
             }
-            tauri::WindowEvent::CloseRequested { .. } => {
+            tauri::WindowEvent::CloseRequested { .. } if window.label() == "main" => {
                 let app_handle = window.app_handle();
                 let state = app_handle.state::<SettingsState>();
                 let map = state.0.lock().ok();
@@ -369,6 +371,7 @@ pub fn run() {
             _ => {}
         })
         .setup(|app| {
+            crate::engine::copilot_web::init(app.handle().clone());
             if cfg!(debug_assertions) {
                 if let Err(error) = app.handle().plugin(
                     tauri_plugin_log::Builder::default()

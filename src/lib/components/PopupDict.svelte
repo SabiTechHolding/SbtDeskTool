@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { onMount } from "svelte";
-
   let {
     text = "",
     x = 0,
@@ -16,24 +14,31 @@
   let translation = $state("");
   let loading = $state(true);
 
-  onMount(async () => {
-    try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      const result = await invoke<{ translated: string }>("translate", {
-        text: text.trim().slice(0, 200),
-        src: "auto",
-        dest: "vi",
-      });
-      translation = result.translated;
-    } catch (e) {
-      translation = `Error: ${e}`;
-    } finally {
-      loading = false;
-    }
+  $effect(() => {
+    const query = text.trim().slice(0, 200);
+    let cancelled = false;
+    loading = true;
+    translation = "";
+    void (async () => {
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        const result = await invoke<{ translated: string }>("translate", {
+          text: query,
+          src: "auto",
+          dest: "vi",
+        });
+        if (!cancelled) translation = result.translated;
+      } catch (e) {
+        if (!cancelled) translation = `Error: ${e}`;
+      } finally {
+        if (!cancelled) loading = false;
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   });
 </script>
-
-<svelte:window onclick={onClose} onkeydown={(e) => { if (e.key === "Escape") onClose(); }} />
 
 <div class="popup-dict" style="left: {Math.min(x, window.innerWidth - 280)}px; top: {Math.min(y, window.innerHeight - 120)}px;">
   <div class="pd-header">

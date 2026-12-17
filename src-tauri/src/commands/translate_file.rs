@@ -108,7 +108,6 @@ pub fn has_excel_translation_checkpoint(output_path: String) -> bool {
 
 #[derive(Debug)]
 struct CellTarget {
-    sheet: usize,
     sheet_name: String,
     coordinate: String,
     source: String,
@@ -160,7 +159,7 @@ pub async fn translate_excel_file(
     let output = PathBuf::from(&request.output_path);
     validate_paths(&input, &output)?;
 
-    let mut book = umya_spreadsheet::reader::xlsx::read(&input)
+    let book = umya_spreadsheet::reader::xlsx::read(&input)
         .map_err(|error| format!("Unable to read Excel file: {error}"))?;
     let mut targets = Vec::new();
     let mut scanned = 0usize;
@@ -179,7 +178,7 @@ pub async fn translate_excel_file(
             })
         })
         .collect::<Result<Vec<_>, _>>()?;
-    for (sheet_index, sheet) in book.sheet_collection().iter().enumerate() {
+    for sheet in book.sheet_collection() {
         if request
             .excluded_sheets
             .iter()
@@ -214,13 +213,13 @@ pub async fn translate_excel_file(
                 continue;
             }
             targets.push(CellTarget {
-                sheet: sheet_index,
                 sheet_name: sheet.name().to_string(),
                 coordinate: cell.coordinate().to_string(),
                 source: value,
             });
         }
     }
+    drop(book);
 
     let (strategy, connections, policy) = {
         let settings = state.0.lock().map_err(|error| error.to_string())?;
@@ -253,12 +252,14 @@ pub async fn translate_excel_file(
     let primary_uses_prompt_batch = connections.first().is_some_and(|provider| {
         matches!(
             provider.id.as_str(),
-            "gemini" | "openai" | "claude" | "local" | "agent_cli"
+            "gemini" | "openai" | "claude" | "local" | "agent_cli" | "m365_copilot"
         )
     });
     let job_size = match connections.first().map(|provider| provider.id.as_str()) {
         Some("google") => GOOGLE_JOB_ITEMS,
-        Some("gemini" | "openai" | "claude" | "local" | "agent_cli") => AI_JOB_ITEMS,
+        Some("gemini" | "openai" | "claude" | "local" | "agent_cli" | "m365_copilot") => {
+            AI_JOB_ITEMS
+        }
         _ => 1,
     };
     let job_character_limit = if primary_uses_prompt_batch {
@@ -388,13 +389,15 @@ pub async fn translate_excel_file(
     let mut translated_cells = 0usize;
     let mut failed_cells = 0usize;
     let mut errors = Vec::new();
+    let mut cell_translations = Vec::new();
     for target in &targets {
         let index = positions[&target.source];
         if let Some(value) = &translations[index] {
-            book.sheet_mut(target.sheet)
-                .map_err(|error| error.to_string())?
-                .cell_mut(target.coordinate.as_str())
-                .set_value_string(value.clone());
+            cell_translations.push(crate::engine::xlsx_patcher::CellTranslation {
+                sheet_name: &target.sheet_name,
+                coordinate: &target.coordinate,
+                translated: value,
+            });
             translated_cells += 1;
         } else {
             failed_cells += 1;
@@ -417,7 +420,7 @@ pub async fn translate_excel_file(
         skipped,
         failed_cells,
     );
-    umya_spreadsheet::writer::xlsx::write(&book, &temp)
+    crate::engine::xlsx_patcher::write_translated_xlsx(&input, &temp, &cell_translations)
         .map_err(|error| format!("Unable to write translated workbook: {error}"))?;
     std::fs::rename(&temp, &output)
         .map_err(|error| format!("Unable to finalize output file: {error}"))?;

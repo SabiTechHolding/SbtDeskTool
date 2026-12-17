@@ -33,6 +33,8 @@ window-vibrancy = "0.5"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
 umya-spreadsheet = "3.0.1"
+quick-xml = "0.41"
+zip = { version = "8.6", default-features = false, features = ["deflate"] }
 csv = "1.3"
 encoding_rs = "0.8"
 

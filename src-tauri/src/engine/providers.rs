@@ -54,6 +54,12 @@ pub fn list() -> Vec<ProviderInfo> {
             requires_configuration: true,
         },
         ProviderInfo {
+            id: "m365_copilot",
+            name: "Microsoft Copilot 365",
+            ready: true,
+            requires_configuration: true,
+        },
+        ProviderInfo {
             id: "agent_cli",
             name: "Agent CLI",
             ready: true,
@@ -77,6 +83,7 @@ mod tests {
     fn google_local_and_agent_cli_provider_implementations_are_available() {
         assert!(is_ready(GOOGLE_TRANSLATE));
         assert!(is_ready("Local AI"));
+        assert!(is_ready("Microsoft Copilot 365"));
         assert!(is_ready("Agent CLI"));
     }
 }

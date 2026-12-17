@@ -25,11 +25,9 @@
   }
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions a11y_interactive_supports_focus -->
-<div class="overlay" onclick={onclose} onkeydown={(e) => e.key === 'Escape' && onclose()}>
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="dialog" onclick={(e) => e.stopPropagation()} onkeydown={() => {}}>
-    <h2>SBS Desk Tool</h2>
+<div class="overlay" role="presentation">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="about-dialog-title">
+    <h2 id="about-dialog-title">SBS Desk Tool</h2>
     <p class="version">Version: {version}</p>
     <p class="link">GitHub: SabiTechHolding/SbtDeskTool</p>
     <div class="actions">
