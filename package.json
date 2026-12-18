@@ -1,6 +1,6 @@
 {
   "name": "sbt-desk-tool",
-  "version": "1.26.9-23.78",
+  "version": "1.26.12-18.80",
   "description": "Desktop productivity tools for text work",
   "type": "module",
   "scripts": {

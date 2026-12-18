@@ -4142,7 +4142,7 @@ dependencies = [
 
 [[package]]
 name = "sbt-desk-tool"
-version = "1.26.9-23.78"
+version = "1.26.12-18.80"
 dependencies = [
  "chrono",
  "csv",
