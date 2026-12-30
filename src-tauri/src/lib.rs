@@ -21,7 +21,8 @@ use commands::{
     translate::{get_translation_providers, translate, translate_units},
     translate_file::{
         cancel_excel_translation, has_excel_translation_checkpoint, inspect_excel_file,
-        open_excel_output_location, open_file_terminal, open_file_with, translate_excel_file,
+        inspect_excel_folder, open_excel_output_location, open_file_terminal, open_file_with,
+        translate_excel_file, translate_excel_folder,
     },
     translation_data::{
         delete_dictionary_entry, delete_translation_memory_entry, export_dictionary_csv,
@@ -294,8 +295,10 @@ pub fn run() {
             translate_units,
             get_translation_providers,
             translate_excel_file,
+            translate_excel_folder,
             cancel_excel_translation,
             inspect_excel_file,
+            inspect_excel_folder,
             has_excel_translation_checkpoint,
             open_excel_output_location,
             open_file_with,

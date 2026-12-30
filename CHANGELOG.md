@@ -1,5 +1,13 @@
 # SbtDeskTool changelog
 
+## v1.26.12.30 — Batch Folder Excel Translation & Copilot 365 Support
+
+- Added batch Folder Excel translation mode to scan `.xlsx` files in a folder (including optional subfolders), saving translated `*_<lang>.xlsx` files in the same folder or mirroring workbooks cleanly into a chosen output folder with per-file progress, existing-file skip handling, and cancellation.
+- Preserved original Excel workbook styles, borders, fills, theme colors, column widths, row heights, merged cells, formulas, and drawings during `.xlsx` translation via surgical OOXML patching.
+- Added Microsoft Copilot 365 (web) translation engine with embedded session sign-in, single-pass prompt insertion, fenced reply cleanup, and filtered DOM extraction.
+- Updated modal dialogs to dismiss only via explicit action buttons instead of backdrop clicks or Escape.
+- Added `run.bat` for local launches and updated `build.rs` so MSVC Windows test binaries embed the Common Controls v6 manifest cleanly.
+
 ## v1.26.8.13 - Folder Diff Tab Scope Fix
 
 - Restored the original Text Diff experience: manual two-pane diff, file selection, and command-line file diff no longer create or display tabs.
