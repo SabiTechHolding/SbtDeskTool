@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "SbtDeskTool",
-  "version": "1.26.12-18.80",
+  "version": "1.26.12-30.81",
   "identifier": "com.sabitech.sbtdesktool",
   "build": {
     "frontendDist": "../dist",
